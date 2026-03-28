@@ -1,33 +1,53 @@
 AWSTemplateFormatVersion: '2010-09-09'
 
+Parameters:
+  LatestUbuntuAmi:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/jammy/stable/current/amd64/hvm/ebs-gp2/ami-id
+    Description: "Latest Ubuntu 22.04 LTS AMI for this region"
+
 Resources:
 
   MyEC2Instance:
     Type: AWS::EC2::Instance
     Properties:
       InstanceType: t3.micro
-      ImageId: ami-0f58b397bc5c1f2e8   # Amazon Linux 2 (Mumbai region)
-
+      ImageId: !Ref LatestUbuntuAmi
       SecurityGroupIds:
         - Ref: WebSecurityGroup
-
       UserData:
         Fn::Base64: !Sub |
           #!/bin/bash
+          set -euo pipefail # Exit on error
+
           apt update -y
           apt install apache2 -y
           systemctl start apache2
           systemctl enable apache2
 
-          cat <<EOF > /var/www/html/index.html
+          # Remove default index
+          rm -f /var/www/html/index.html
+
+          # Create custom HTML
+          cat << 'EOF' > /var/www/html/index.html
           <!DOCTYPE html>
           <html>
+          <head>
+              <title>Hybrid IaC Project</title>
+          </head>
           <body>
-            <h1>Hybrid IaC Project 🚀</h1>
-            <p>Deployed using Terraform + CloudFormation</p>
+              <h1>Hybrid IaC Project</h1>
+              <p>Welcome to My Website</p>
           </body>
           </html>
           EOF
+
+          # Permissions
+          chown www-data:www-data /var/www/html/index.html
+          chmod 644 /var/www/html/index.html
+
+          # Restart Apache
+          systemctl restart apache2
 
   WebSecurityGroup:
     Type: AWS::EC2::SecurityGroup
